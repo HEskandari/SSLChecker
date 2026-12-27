@@ -6,10 +6,10 @@ import (
 
 // DomainConfig represents a single domain to monitor
 type DomainConfig struct {
-	Host                 string `yaml:"host"`
-	Port                 int    `yaml:"port"`
-	Name                 string `yaml:"name,omitempty"`
-	InsecureSkipVerify   bool   `yaml:"insecure_skip_verify,omitempty"`
+	Host               string `yaml:"host"`
+	Port               int    `yaml:"port"`
+	Name               string `yaml:"name,omitempty"`
+	InsecureSkipVerify bool   `yaml:"insecure_skip_verify,omitempty"`
 }
 
 // SlackConfig holds Slack webhook configuration
@@ -23,23 +23,23 @@ type SlackConfig struct {
 
 // EmailConfig holds SMTP email configuration
 type EmailConfig struct {
-	Enabled   bool   `yaml:"enabled"`
-	SMTPHost  string `yaml:"smtp_host"`
-	SMTPPort  int    `yaml:"smtp_port"`
-	Username  string `yaml:"username"`
-	Password  string `yaml:"password"`
-	From      string `yaml:"from"`
-	To        string `yaml:"to"`
-	UseTLS    bool   `yaml:"use_tls"`
+	Enabled  bool   `yaml:"enabled"`
+	SMTPHost string `yaml:"smtp_host"`
+	SMTPPort int    `yaml:"smtp_port"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+	From     string `yaml:"from"`
+	To       string `yaml:"to"`
+	UseTLS   bool   `yaml:"use_tls"`
 }
 
 // WebhookConfig holds generic webhook configuration
 type WebhookConfig struct {
-	Enabled  bool              `yaml:"enabled"`
-	URL      string            `yaml:"url"`
-	Method   string            `yaml:"method"`
-	Headers  map[string]string `yaml:"headers"`
-	BodyTemplate string        `yaml:"body_template"`
+	Enabled      bool              `yaml:"enabled"`
+	URL          string            `yaml:"url"`
+	Method       string            `yaml:"method"`
+	Headers      map[string]string `yaml:"headers"`
+	BodyTemplate string            `yaml:"body_template"`
 }
 
 // DiscordConfig holds Discord webhook configuration
@@ -92,11 +92,39 @@ func DefaultConfig() *Config {
 	}
 }
 
+// CertState summarises the outcome of evaluating a certificate: its own
+// validity window and, unless verification was skipped, its chain
+type CertState string
+
+const (
+	// CertStateOK means the certificate is inside its validity window and passed verification
+	CertStateOK CertState = "ok"
+	// CertStateExpired means NotAfter is in the past
+	CertStateExpired CertState = "expired"
+	// CertStateNotYetValid means NotBefore is in the future
+	CertStateNotYetValid CertState = "not_yet_valid"
+	// CertStateUntrusted means the chain does not lead to a trusted root
+	CertStateUntrusted CertState = "untrusted"
+	// CertStateHostnameMismatch means the certificate is not valid for the configured host
+	CertStateHostnameMismatch CertState = "hostname_mismatch"
+	// CertStateVerifyFailed means verification failed for any other reason
+	CertStateVerifyFailed CertState = "verify_failed"
+)
+
 // CheckResult holds the result of a certificate check
 type CheckResult struct {
-	Domain        DomainConfig
+	Domain DomainConfig
+	// Success is true when the domain was reached and presented a certificate.
+	// It does not mean the certificate is valid: see State and VerifyError.
 	Success       bool
-	Error         error
+	Error         error // transport failure only; nil when Success is true
 	Expiry        time.Time
+	NotBefore     time.Time
 	DaysRemaining float64
+	State         CertState
+	// VerifyError holds a chain or hostname verification failure while the
+	// certificate itself was retrieved successfully
+	VerifyError error
+	// VerifySkipped is true when the domain is configured with insecure_skip_verify
+	VerifySkipped bool
 }
